@@ -19,7 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff", "nbformat", "nbclient", "ipykernel"]
-kaggle = ["kaggle"]
+kaggle = ["kaggle", "six"]
 
 [project.scripts]
 train-income = "dslab.pipelines.income:main"

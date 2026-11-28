@@ -81,6 +81,7 @@ def test_dataco_excludes_leaky_columns():
         "Shipping Mode": modes, "Market": "EU", "Order Region": rng.choice(["W", "E"], n),
         "Customer Segment": "Consumer", "Category Name": rng.choice(["c1", "c2"], n),
         "Department Name": "Fan Shop", "Days for shipment (scheduled)": rng.integers(0, 5, n),
+        "Days for shipping (real)": rng.integers(0, 6, n), "Order Id": np.arange(n) // 2,
         "Order Item Quantity": rng.integers(1, 5, n), "Order Item Discount Rate": 0.1,
         "Order Item Product Price": rng.uniform(10, 100, n), dataco.TARGET: late,
     })

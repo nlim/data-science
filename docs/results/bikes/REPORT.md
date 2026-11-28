@@ -12,7 +12,7 @@ Train: before 2012-07-01 (13,003 rows). Validation: 2012-07-01..2012-10-01 (2,20
 |---|---|---|---|
 | seasonal_naive | 129.2022 | 88.5428 | 0.5892 |
 | xgboost | 77.4008 | 50.2255 | 0.8526 |
-| fastai_tabular | 70.4350 | 43.0172 | 0.8779 |
+| fastai_tabular | 70.3871 | 42.9948 | 0.8781 |
 
 ## Error by hour (XGBoost)
 

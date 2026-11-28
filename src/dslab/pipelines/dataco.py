@@ -32,8 +32,29 @@ def prepare(df: pd.DataFrame) -> pd.DataFrame:
     return df.sort_values("order_ts").reset_index(drop=True)
 
 
+def audit(df: pd.DataFrame) -> dict:
+    """Facts to check before modelling: promise vs reality, label validity, grouping by order."""
+    mode = df.groupby("Shipping Mode").agg(
+        late_rate=(TARGET, "mean"), lines=(TARGET, "size"),
+        promised_days=("Days for shipment (scheduled)", "mean"),
+        actual_days=("Days for shipping (real)", "mean"),
+    ).sort_values("late_rate", ascending=False)
+    region = df.groupby("Order Region")[TARGET].mean()
+    label_ok = ((df["Days for shipping (real)"] > df["Days for shipment (scheduled)"]).astype(int)
+                == df[TARGET]).mean()
+    return {
+        "by_mode": mode,
+        "region_spread_pts": float((region.max() - region.min()) * 100),
+        "mode_spread_pts": float((mode["late_rate"].max() - mode["late_rate"].min()) * 100),
+        "label_matches_real_gt_scheduled": float(label_ok),
+        "lines": len(df),
+        "orders": int(df["Order Id"].nunique()) if "Order Id" in df else None,
+    }
+
+
 def run(quick: bool = False, skip_fastai: bool = False, df: pd.DataFrame | None = None) -> dict:
     df = prepare(load_dataco() if df is None else df)
+    facts = audit(df)
     if quick:
         df = df.tail(20000).reset_index(drop=True)
     n = len(df)
@@ -56,17 +77,27 @@ def run(quick: bool = False, skip_fastai: bool = False, df: pd.DataFrame | None 
         thr = best_f1_threshold(valid[TARGET], predict(valid))
         results[name] = classification_metrics(test[TARGET], predict(test), thr)
 
-    late_by_mode = df.groupby("Shipping Mode")[TARGET].mean().sort_values(ascending=False)
+    by_mode = facts["by_mode"]
+    mode_table = "| shipping mode | lines | promised days | actual days | late rate |\n|---|---|---|---|---|\n" + "\n".join(
+        f"| {m} | {int(r.lines):,} | {r.promised_days:.1f} | {r.actual_days:.1f} | {r.late_rate:.1%} |"
+        for m, r in by_mode.iterrows())
+    orders = f"{facts['orders']:,} unique orders" if facts["orders"] else "unknown order count"
     sections = [
         ("Leakage audit", "Excluded columns known only after the order completes: "
                           + ", ".join(f"`{c}`" for c in LEAKY) + "."),
-        ("Setup", f"{n:,} order lines, split chronologically 70/15/15."),
+        ("Data audit", f"{facts['lines']:,} order lines from {orders}. Spread of late rate: "
+                       f"{facts['region_spread_pts']:.1f} points across regions vs "
+                       f"{facts['mode_spread_pts']:.1f} points across shipping modes. "
+                       f"`Late_delivery_risk` equals (actual days > scheduled days) for "
+                       f"{facts['label_matches_real_gt_scheduled']:.1%} of lines.\n\n" + mode_table),
+        ("Setup", f"{n:,} order lines, split chronologically 70/15/15 (lines of one order share a "
+                  "timestamp, so an order is never split except at one boundary)."),
         ("Test results", metrics_table(results)),
-        ("Late rate by shipping mode", "\n".join(f"- {m}: {r:.1%}" for m, r in late_by_mode.items())),
-        ("Interpretation", "If one shipping mode is late far more often than any region, the issue "
-                           "is likely the delivery promise (scheduled days), not regional execution."),
+        ("Interpretation", "Scheduled days are fixed per shipping mode, so the model mostly learns "
+                           "which modes break their promise (First Class promises 1 day but takes ~2). "
+                           "That is a business-policy problem, not something a better model fixes."),
     ]
-    write_report("dataco", "Late delivery prediction (DataCo)", sections, {"test": results})
+    write_report("dataco", "Late delivery prediction (DataCo)", sections, {"test": results, "audit": {k: v for k, v in facts.items() if k != "by_mode"}})
     return results
 
 

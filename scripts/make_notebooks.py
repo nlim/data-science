@@ -120,8 +120,8 @@ BIKES = [
 
 DATACO = [
     md("# 04 - Late-delivery prediction on DataCo (Kaggle)\n\n"
-       "This notebook needs `pip install kaggle`, a token in `~/.kaggle/kaggle.json`, and accepting "
-       "the dataset terms on Kaggle. CLI: `train-dataco`. See `docs/dataco.md` for the leakage audit."),
+       "Needs `pip install -e \".[kaggle]\"` and a token in `~/.kaggle/kaggle.json` (dataset licence: "
+       "CC0-1.0); the data downloads on first use. CLI: `train-dataco`. See `docs/dataco.md` for the leakage audit."),
     code("from dslab.data import load_dataco\nfrom dslab.pipelines import dataco\n"
          "df = dataco.prepare(load_dataco())\ndf.shape"),
     code("df.groupby('Shipping Mode')['Late_delivery_risk'].agg(['mean', 'size'])"),
@@ -136,8 +136,17 @@ NOTEBOOKS = {
     "01_income_classification.ipynb": (INCOME, True),
     "02_housing_regression.ipynb": (HOUSING, True),
     "03_bikes_forecasting.ipynb": (BIKES, True),
-    "04_dataco_late_delivery.ipynb": (DATACO, False),
+    "04_dataco_late_delivery.ipynb": (DATACO, True),
 }
+
+
+def dataco_available() -> bool:
+    import os
+
+    from dslab.paths import raw_dir
+
+    return ((raw_dir() / "DataCoSupplyChainDataset.csv").exists()
+            or (Path.home() / ".kaggle" / "kaggle.json").exists() or "KAGGLE_KEY" in os.environ)
 
 
 def main() -> None:
@@ -146,6 +155,8 @@ def main() -> None:
     for name, (cells, runnable) in NOTEBOOKS.items():
         nb = new_notebook(cells=cells, metadata={
             "kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}})
+        if name.startswith("04") and not dataco_available():
+            runnable = False
         if execute and runnable:
             from nbclient import NotebookClient
 

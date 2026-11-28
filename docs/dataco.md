@@ -5,10 +5,36 @@
 ~180k order lines. Check the dataset licence before reuse.
 **Code:** `src/dslab/pipelines/dataco.py`, notebook `notebooks/04_dataco_late_delivery.ipynb`, CLI `train-dataco`.
 
+## Results (test, last 15% of orders by date)
+| model | ROC-AUC | PR-AUC | F1 | Brier |
+|---|---|---|---|---|
+| shipping-mode late rate (baseline) | 0.731 | 0.750 | 0.710 | 0.197 |
+| XGBoost | 0.759 | 0.818 | 0.719 | 0.187 |
+| fastai tabular | 0.756 | 0.814 | 0.719 | 0.186 |
+
+Details: [generated results](results/dataco/REPORT.md).
+
+## What the data shows
+180,519 order lines come from 65,752 unique orders. Late rate differs by only 9 points across
+regions but 57 points across shipping modes:
+
+| shipping mode | promised days | actual days | late rate |
+|---|---|---|---|
+| First Class | 1 | 2.0 | 95.3% |
+| Second Class | 2 | 4.0 | 76.6% |
+| Same Day | 0 | 0.5 | 45.7% |
+| Standard Class | 4 | 4.0 | 38.1% |
+
+Promised days are fixed per mode, so the *promise* is the problem: First Class promises 1 day and
+delivers in 2. A model barely improves on the per-mode baseline (PR-AUC 0.75 to 0.82) because
+order-time features carry little extra signal. The business action is to fix or re-price the
+promise, not to deploy a better classifier. `Late_delivery_risk` matches (actual > scheduled) on
+97.5% of lines, so the label is mostly consistent but not exact.
+
 ## Setup
 ```bash
 pip install -e ".[kaggle]"
-# put your token in ~/.kaggle/kaggle.json, accept the dataset terms on Kaggle
+# put your token in ~/.kaggle/kaggle.json (dataset licence: CC0-1.0)
 train-dataco
 ```
 Or download the CSV manually into `data/raw/DataCoSupplyChainDataset.csv`. The training workflow skips
@@ -27,8 +53,6 @@ this project automatically when no data is available.
 Chronological 70/15/15 split by order date, a per-shipping-mode baseline, XGBoost, fastai, F1
 threshold chosen on validation.
 
-## Things to investigate (reported by others, verify yourself)
-- The line items collapse to far fewer unique orders; consider grouping so one order never spans splits.
-- Lateness appears to vary little by region but a lot by shipping mode, suggesting the promised
-  delivery window rather than regional execution is the cause.
+## Open questions
+- Lines collapse to 65,752 orders; a stricter design would group splits by `Order Id`.
 - Observational data cannot show that upgrading shipping mode *causes* fewer late deliveries.
