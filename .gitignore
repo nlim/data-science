@@ -8,3 +8,6 @@ data/raw/
 data/processed/
 models/
 *.pkl
+
+# a global gitignore excludes docs/; GitHub Pages serves it
+!docs/
