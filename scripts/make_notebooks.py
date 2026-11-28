@@ -1,0 +1,158 @@
+"""Build and execute the teaching notebooks: python scripts/make_notebooks.py [--no-execute]."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import nbformat
+from nbformat.v4 import new_code_cell as code
+from nbformat.v4 import new_markdown_cell as md
+from nbformat.v4 import new_notebook
+
+OUT = Path(__file__).resolve().parents[1] / "notebooks"
+
+INCOME = [
+    md("# 01 - Income classification: your first end-to-end tabular model\n\n"
+       "**Goal:** predict whether someone earns >50K (UCI Adult, ~49k rows). "
+       "**Skills:** EDA with pandas, a baseline, XGBoost, fastai tabular, imbalanced-class metrics, "
+       "threshold selection.\n\nRun the same thing from the CLI with `train-income`."),
+    code("import pandas as pd\nfrom dslab.data import load_income\nfrom dslab.pipelines import income\n"
+         "df = load_income()\ndf.head()"),
+    md("## 1. Look before modelling\nCheck size, missing values and the target rate. "
+       "A 24% positive rate means *accuracy is a poor metric*: always predicting `<=50K` scores 76%."),
+    code("print(df.shape)\nprint('positive rate:', df['target'].mean().round(3))\n"
+         "df.isna().mean().loc[lambda s: s > 0]"),
+    code("df.groupby('education')['target'].agg(['mean', 'size']).sort_values('mean', ascending=False)"),
+    md("## 2. Split correctly\nWe use a stratified 70/15/15 split. **Validation** is for choosing "
+       "the threshold and early stopping; **test** is touched once at the end."),
+    code("train, valid, test = income.split(df)\nlen(train), len(valid), len(test)"),
+    md("## 3. Baseline first\nLogistic regression sets the bar. A fancy model that barely beats it "
+       "is not worth its complexity."),
+    code("from dslab.evaluation import best_f1_threshold, classification_metrics\n"
+         "base = income.baseline(train, valid)\n"
+         "thr = best_f1_threshold(valid['target'], base(valid))\n"
+         "classification_metrics(test['target'], base(test), thr)"),
+    md("## 4. XGBoost\nGradient-boosted trees handle mixed types and interactions with little tuning. "
+       "Early stopping on the validation set picks the number of trees."),
+    code("from dslab.models import fit_xgb\n"
+         "predict_xgb, model = fit_xgb(train, valid, income.CAT + income.CONT, 'target', "
+         "'classification', income.CAT)\n"
+         "thr = best_f1_threshold(valid['target'], predict_xgb(valid))\n"
+         "print('best iteration:', model.best_iteration)\n"
+         "classification_metrics(test['target'], predict_xgb(test), thr)"),
+    code("pd.Series(model.feature_importances_, index=model.feature_names_in_)"
+         ".sort_values().tail(10).plot.barh(title='XGBoost importance');"),
+    md("## 5. fastai tabular learner\nCategorical columns become *embeddings* feeding a small neural net; "
+       "continuous columns are normalised. It is competitive but usually needs more care than trees."),
+    code("from dslab.models import fit_fastai\n"
+         "predict_fa, learn = fit_fastai(train, valid, income.CAT, income.CONT, 'target', "
+         "'classification', epochs=6)\n"
+         "thr = best_f1_threshold(valid['target'], predict_fa(valid))\n"
+         "classification_metrics(test['target'], predict_fa(test), thr)"),
+    md("## 6. Takeaways\n- Always compare against a baseline.\n- Report PR-AUC/F1 for imbalanced data.\n"
+       "- Choose thresholds on validation data, never on test.\n"
+       "- **Exercise:** drop `capital-gain` and see which model degrades most. "
+       "Which model is best calibrated (Brier score)?"),
+]
+
+HOUSING = [
+    md("# 02 - Regression: California house values\n\n**Skills:** skewed targets and log transforms, "
+       "feature engineering, RMSE vs MAE vs R², why trees often beat MLPs on tabular data.\n\n"
+       "CLI: `train-housing`."),
+    code("import numpy as np, pandas as pd\nfrom dslab.data import load_housing\n"
+         "from dslab.pipelines import housing\ndf = housing.add_features(load_housing())\n"
+         "df['ocean_proximity'] = df['ocean_proximity'].astype(str)\ndf.describe().T[['mean', 'min', 'max']]"),
+    md("## 1. The target is skewed and capped\nValues are clipped at ~$500k. Training on `log1p(value)` "
+       "reduces the pull of expensive outliers; we convert back to dollars to report errors."),
+    code("df['median_house_value'].plot.hist(bins=50, title='median_house_value');"),
+    code("df[housing.CONT + ['median_house_value']].corr()['median_house_value'].sort_values()"),
+    md("## 2. Baseline, XGBoost, fastai"),
+    code("from dslab.evaluation import regression_metrics\nfrom dslab.models import fit_fastai, fit_xgb\n"
+         "train, valid, test = housing.split(df)\nT = housing.TARGET\n"
+         "ridge = housing.ridge_baseline(train)\n"
+         "px, model = fit_xgb(train, valid, housing.CAT + housing.CONT, T, 'regression', housing.CAT, "
+         "log_target=True)\n"
+         "pf, _ = fit_fastai(train, valid, housing.CAT, housing.CONT, T, 'regression', epochs=12, "
+         "log_target=True)\n"
+         "pd.DataFrame({n: regression_metrics(test[T], p(test)) for n, p in "
+         "[('ridge', ridge), ('xgboost', px), ('fastai', pf)]}).T"),
+    md("## 3. Where does the model fail?\nAverage metrics hide segments. Check error by price band."),
+    code("test = test.assign(pred=px(test))\n"
+         "test['band'] = pd.qcut(test[T], 5)\n"
+         "test.groupby('band', observed=True).apply(lambda g: (g[T] - g['pred']).abs().mean())"),
+    md("## 4. Takeaways\n- Model the right scale of the target.\n- Engineered ratios "
+       "(`rooms_per_household`) often help linear models most.\n"
+       "- Random splits on geographic data are optimistic; **exercise:** split by longitude "
+       "(train west, test east) and compare RMSE."),
+]
+
+BIKES = [
+    md("# 03 - Forecasting hourly demand (bike sharing, a stand-in for shipment volume)\n\n"
+       "**Skills:** time-based splits, seasonal-naive baselines, leakage, error by segment, "
+       "limits of tree models for trends. CLI: `train-bikes`."),
+    code("import pandas as pd\nfrom dslab.data import load_bikes\nfrom dslab.pipelines import bikes\n"
+         "df = load_bikes()\ndf[['timestamp', 'hr', 'temp', 'cnt', 'casual', 'registered']].head()"),
+    md("## 1. Leakage check\n`casual + registered == cnt`, so using either would be cheating."),
+    code("(df['casual'] + df['registered'] == df['cnt']).all()"),
+    code("df.set_index('timestamp')['cnt'].resample('W').mean().plot(title='weekly mean hourly demand');"),
+    md("## 2. Split by time, not at random\nTest data must lie in the *future* of the training data."),
+    code("train, valid, test = bikes.time_split(df)\n"
+         "for n, d in [('train', train), ('valid', valid), ('test', test)]:\n"
+         "    print(n, d['timestamp'].min().date(), '->', d['timestamp'].max().date(), len(d))"),
+    md("## 3. Seasonal naive vs XGBoost vs fastai"),
+    code("from dslab.evaluation import regression_metrics\nfrom dslab.models import fit_fastai, fit_xgb\n"
+         "naive = bikes.seasonal_naive(train)\n"
+         "px, _ = fit_xgb(train, valid, bikes.CAT + bikes.CONT, 'cnt', 'regression', log_target=True)\n"
+         "pf, _ = fit_fastai(train, valid, bikes.CAT, bikes.CONT, 'cnt', 'regression', epochs=15, "
+         "log_target=True)\n"
+         "pd.DataFrame({n: regression_metrics(test['cnt'], p(test)) for n, p in "
+         "[('naive', naive), ('xgboost', px), ('fastai', pf)]}).T"),
+    md("## 4. Error by hour of day\nOperational planning cares where errors are *expensive*, "
+       "typically at peaks."),
+    code("e = test.assign(err=(test['cnt'] - px(test)).abs()).groupby('hr')['err'].mean()\n"
+         "e.plot.bar(title='MAE by hour');"),
+    md("## 5. Takeaways\n- A seasonal baseline is surprisingly strong; beat it before celebrating.\n"
+       "- Weather here is *actual*, not forecast - production error would be higher.\n"
+       "- **Exercise:** add lag features (demand 24h and 168h ago) and discuss which are available "
+       "at forecast time."),
+]
+
+DATACO = [
+    md("# 04 - Late-delivery prediction on DataCo (Kaggle)\n\n"
+       "This notebook needs `pip install kaggle`, a token in `~/.kaggle/kaggle.json`, and accepting "
+       "the dataset terms on Kaggle. CLI: `train-dataco`. See `docs/dataco.md` for the leakage audit."),
+    code("from dslab.data import load_dataco\nfrom dslab.pipelines import dataco\n"
+         "df = dataco.prepare(load_dataco())\ndf.shape"),
+    code("df.groupby('Shipping Mode')['Late_delivery_risk'].agg(['mean', 'size'])"),
+    code("df.groupby('Order Region')['Late_delivery_risk'].mean().sort_values()"),
+    md("Lateness varies far more by **shipping mode** than region: a hint that the *promise* "
+       "(scheduled days) is the issue, not regional execution."),
+    code("print('leaky, excluded:', dataco.LEAKY)\nres = dataco.run(df=load_dataco(), skip_fastai=True)\n"
+         "res"),
+]
+
+NOTEBOOKS = {
+    "01_income_classification.ipynb": (INCOME, True),
+    "02_housing_regression.ipynb": (HOUSING, True),
+    "03_bikes_forecasting.ipynb": (BIKES, True),
+    "04_dataco_late_delivery.ipynb": (DATACO, False),
+}
+
+
+def main() -> None:
+    execute = "--no-execute" not in sys.argv
+    OUT.mkdir(exist_ok=True)
+    for name, (cells, runnable) in NOTEBOOKS.items():
+        nb = new_notebook(cells=cells, metadata={
+            "kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}})
+        if execute and runnable:
+            from nbclient import NotebookClient
+
+            NotebookClient(nb, timeout=600, resources={"metadata": {"path": str(OUT)}}).execute()
+        nbformat.write(nb, OUT / name)
+        print("wrote", name)
+
+
+if __name__ == "__main__":
+    main()
