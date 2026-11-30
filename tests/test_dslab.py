@@ -87,3 +87,71 @@ def test_dataco_excludes_leaky_columns():
     })
     res = dataco.run(skip_fastai=True, df=df)
     assert res["xgboost"]["roc_auc"] > 0.8
+
+
+def test_telco_pipeline():
+    from dslab.pipelines import telco
+
+    rng = np.random.default_rng(3)
+    n = 700
+    df = pd.DataFrame({c: rng.choice(["Yes", "No"], n) for c in telco.CAT})
+    df["tenure"] = rng.integers(0, 72, n)
+    df["MonthlyCharges"] = rng.uniform(20, 120, n)
+    df["TotalCharges"] = df["tenure"] * df["MonthlyCharges"]
+    df.loc[0, "TotalCharges"] = np.nan
+    df["target"] = ((df["tenure"] < 12) ^ (rng.random(n) < 0.1)).astype(int)
+    res = telco.run(skip_fastai=True, df=df)
+    assert res["logistic_regression"]["roc_auc"] > 0.75
+
+
+def _rossmann_frames():
+    rng = np.random.default_rng(4)
+    dates = pd.date_range("2014-01-01", "2015-07-31")
+    train = pd.DataFrame([(s, d) for s in range(1, 21) for d in dates], columns=["Store", "Date"])
+    train["DayOfWeek"] = train["Date"].dt.dayofweek + 1
+    train["Open"] = (train["DayOfWeek"] < 7).astype(int)
+    train["Promo"] = (train["DayOfWeek"] < 4).astype(int)
+    train["StateHoliday"], train["SchoolHoliday"] = "0", 0
+    train["Sales"] = (train["Store"] * 100 + train["Promo"] * 300 + rng.normal(0, 30, len(train))).clip(50)
+    store = pd.DataFrame({
+        "Store": range(1, 21), "StoreType": "a", "Assortment": "a", "CompetitionDistance": 500.0,
+        "CompetitionOpenSinceMonth": 1.0, "CompetitionOpenSinceYear": 2010.0, "Promo2": 0,
+        "Promo2SinceWeek": np.nan, "Promo2SinceYear": np.nan, "PromoInterval": None,
+    })
+    return train, store
+
+
+def test_rossmann_pipeline_and_rmspe():
+    from dslab.pipelines import rossmann
+
+    assert rossmann.rmspe([100, 0], [110, 5]) == pytest.approx(0.1)  # zero actuals ignored
+    res = rossmann.run(skip_fastai=True, data=_rossmann_frames())
+    assert res["xgboost"]["rmspe"] < 0.2
+    tr, va, te = rossmann.time_split(rossmann.prepare(*_rossmann_frames()))
+    assert tr["Date"].max() < va["Date"].min() <= va["Date"].max() < te["Date"].min()
+
+
+def test_m5_features_are_horizon_safe():
+    from dslab.pipelines import m5
+
+    rng = np.random.default_rng(5)
+    nd, ids = 500, 6
+    sales = pd.DataFrame({"id": [f"i{k}" for k in range(ids)], "item_id": [f"it{k}" for k in range(ids)],
+                          "dept_id": "D", "cat_id": "C", "store_id": ["S1", "S2"] * 3,
+                          "state_id": ["CA", "TX"] * 3})
+    for d in range(1, nd + 1):
+        sales[f"d_{d}"] = rng.poisson(3, ids)
+    cal = pd.DataFrame({"d": [f"d_{d}" for d in range(1, nd + 1)],
+                        "date": pd.date_range("2014-01-01", periods=nd),
+                        "wm_yr_wk": np.arange(nd) // 7 + 11000, "wday": np.arange(nd) % 7 + 1,
+                        "month": pd.date_range("2014-01-01", periods=nd).month,
+                        "event_name_1": None, "snap_CA": 0, "snap_TX": 1, "snap_WI": 0})
+    prices = pd.DataFrame([(s, i, w, 2.0) for s, i in zip(sales["store_id"], sales["item_id"], strict=True)
+                           for w in cal["wm_yr_wk"].unique()],
+                          columns=["store_id", "item_id", "wm_yr_wk", "sell_price"])
+    data = {"sales": sales, "calendar": cal, "prices": prices}
+    long = m5.to_long(sales, cal, prices, 400)
+    row = long[(long["id"] == "i0") & (long["day_num"] == 300)].iloc[0]
+    assert row["lag_28"] == sales.loc[0, "d_272"]  # value from exactly 28 days earlier
+    res = m5.run(skip_fastai=True, data=data, quick=True)
+    assert res["xgboost"]["rmsse"] > 0

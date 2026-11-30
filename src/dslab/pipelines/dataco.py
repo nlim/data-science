@@ -7,6 +7,7 @@ shipping mode, and the business story hidden in the data.
 from __future__ import annotations
 
 import pandas as pd
+from sklearn.metrics import roc_auc_score
 
 from ..data import load_dataco
 from ..evaluation import best_f1_threshold, classification_metrics
@@ -72,10 +73,19 @@ def run(quick: bool = False, skip_fastai: bool = False, df: pd.DataFrame | None 
                                    epochs=2 if quick else 5)
         models["fastai_tabular"] = fa_predict
 
-    results = {}
+    results, within_mode = {}, {}
     for name, predict in models.items():
         thr = best_f1_threshold(valid[TARGET], predict(valid))
-        results[name] = classification_metrics(test[TARGET], predict(test), thr)
+        proba = pd.Series(predict(test), index=test.index)
+        results[name] = classification_metrics(test[TARGET], proba, thr)
+        within_mode[name] = {
+            m: float(roc_auc_score(g[TARGET], proba[g.index]))
+            for m, g in test.groupby("Shipping Mode") if g[TARGET].nunique() == 2
+        }
+    mode_auc = pd.DataFrame(within_mode)
+    sd = df[df["Shipping Mode"] == "Same Day"]
+    cutoff = {"before_noon": float(sd.loc[sd["order_hour"] < 12, TARGET].mean()),
+              "after_noon": float(sd.loc[sd["order_hour"] >= 12, TARGET].mean())} if len(sd) else {}
 
     by_mode = facts["by_mode"]
     mode_table = "| shipping mode | lines | promised days | actual days | late rate |\n|---|---|---|---|---|\n" + "\n".join(
@@ -93,11 +103,18 @@ def run(quick: bool = False, skip_fastai: bool = False, df: pd.DataFrame | None 
         ("Setup", f"{n:,} order lines, split chronologically 70/15/15 (lines of one order share a "
                   "timestamp, so an order is never split except at one boundary)."),
         ("Test results", metrics_table(results)),
+        ("ROC-AUC within each shipping mode",
+         "Skill beyond the mode itself (the baseline is constant within a mode, so it scores 0.5):\n\n"
+         + mode_auc.round(3).to_markdown()),
+        ("Same Day cutoff", "Same Day late rate for orders placed before 12:00: "
+                            f"{cutoff.get('before_noon', float('nan')):.1%}; at or after 12:00: "
+                            f"{cutoff.get('after_noon', float('nan')):.1%}. The models' only real skill "
+                            "beyond shipping mode is rediscovering this cutoff through `order_hour`."),
         ("Interpretation", "Scheduled days are fixed per shipping mode, so the model mostly learns "
                            "which modes break their promise (First Class promises 1 day but takes ~2). "
                            "That is a business-policy problem, not something a better model fixes."),
     ]
-    write_report("dataco", "Late delivery prediction (DataCo)", sections, {"test": results, "audit": {k: v for k, v in facts.items() if k != "by_mode"}})
+    write_report("dataco", "Late delivery prediction (DataCo)", sections, {"test": results, "same_day_cutoff": cutoff, "audit": {k: v for k, v in facts.items() if k != "by_mode"}})
     return results
 
 

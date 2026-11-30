@@ -11,12 +11,12 @@ Train: before 2012-07-01 (13,003 rows). Validation: 2012-07-01..2012-10-01 (2,20
 | model | rmse | mae | r2 |
 |---|---|---|---|
 | seasonal_naive | 129.2022 | 88.5428 | 0.5892 |
-| xgboost | 74.6013 | 48.4328 | 0.8630 |
-| fastai_tabular | 70.6971 | 43.4267 | 0.8770 |
+| xgboost | 77.4008 | 50.2255 | 0.8526 |
+| fastai_tabular | 70.3436 | 43.0195 | 0.8782 |
 
 ## Error by hour (XGBoost)
 
-Largest mean absolute errors: hour 17: 131.9, hour 18: 109.5, hour 16: 99.3, hour 8: 93.3, hour 19: 75.6. Errors concentrate at commute peaks, where volume (and the cost of a miss) is highest.
+Largest mean absolute errors: hour 17: 132.2, hour 18: 116.1, hour 16: 103.8, hour 8: 94.9, hour 19: 81.6. Errors concentrate at commute peaks, where volume (and the cost of a miss) is highest.
 
 ## Feature importance
 

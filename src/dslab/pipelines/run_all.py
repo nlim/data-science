@@ -1,10 +1,10 @@
-"""Run every pipeline that has its data available (DataCo is skipped without Kaggle access)."""
+"""Run every pipeline that has its data available (Kaggle-backed ones are skipped without access)."""
 
 from __future__ import annotations
 
 import argparse
 
-from . import bikes, dataco, housing, income
+from . import bikes, dataco, housing, income, m5, rossmann, telco
 
 
 def main(argv=None):
@@ -12,12 +12,13 @@ def main(argv=None):
     p.add_argument("--quick", action="store_true")
     p.add_argument("--skip-fastai", action="store_true")
     a = p.parse_args(argv)
-    for name, mod in [("income", income), ("housing", housing), ("bikes", bikes), ("dataco", dataco)]:
+    for name, mod in [("income", income), ("housing", housing), ("bikes", bikes), ("telco", telco), ("dataco", dataco),
+                      ("rossmann", rossmann), ("m5", m5)]:
         print(f"\n=== {name} ===")
         try:
             mod.run(a.quick, a.skip_fastai)
         except RuntimeError as e:
-            if name != "dataco":
+            if name not in {"dataco", "rossmann", "m5"}:
                 raise
             print(f"skipped: {e}")
 

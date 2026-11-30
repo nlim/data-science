@@ -1,0 +1,60 @@
+{
+  "odds_ratios": {
+    "Contract_One year": 0.48969901756477746,
+    "Contract_Two year": 0.29905691639724563,
+    "Dependents_Yes": 0.81490451897562,
+    "DeviceProtection_No internet service": 0.9373635696634802,
+    "DeviceProtection_Yes": 0.8618033937523168,
+    "InternetService_Fiber optic": 1.5238766721690165,
+    "InternetService_No": 0.9373635696634783,
+    "MonthlyCharges": 1.4720998927475872,
+    "MultipleLines_No phone service": 1.148036371549014,
+    "MultipleLines_Yes": 1.1831286794919276,
+    "OnlineBackup_No internet service": 0.9373635696634783,
+    "OnlineBackup_Yes": 0.8000410413758388,
+    "OnlineSecurity_No internet service": 0.9373635696634783,
+    "OnlineSecurity_Yes": 0.597047514211686,
+    "PaperlessBilling_Yes": 1.4643289728156605,
+    "Partner_Yes": 0.9456355091386942,
+    "PaymentMethod_Credit card (automatic)": 0.9642236423597177,
+    "PaymentMethod_Electronic check": 1.402509989341691,
+    "PaymentMethod_Mailed check": 0.972903115673669,
+    "PhoneService_Yes": 0.498714201494302,
+    "SeniorCitizen_Yes": 1.2948983248184347,
+    "StreamingMovies_No internet service": 0.9373635696634802,
+    "StreamingMovies_Yes": 1.0948984870770224,
+    "StreamingTV_No internet service": 0.9373635696634802,
+    "StreamingTV_Yes": 1.0640916338488926,
+    "TechSupport_No internet service": 0.9373635696634802,
+    "TechSupport_Yes": 0.631048044235567,
+    "TotalCharges": 1.7711698525911757,
+    "gender_Male": 0.8984180358665033,
+    "tenure": 0.2748791608387048
+  },
+  "test": {
+    "fastai_tabular": {
+      "brier": 0.14037312787542897,
+      "f1": 0.6089743589743589,
+      "positive_rate": 0.26584673604541154,
+      "pr_auc": 0.6611167873661761,
+      "roc_auc": 0.838844150126573,
+      "threshold": 0.3580310642719269
+    },
+    "logistic_regression": {
+      "brier": 0.13950933656510994,
+      "f1": 0.6238805970149254,
+      "positive_rate": 0.26584673604541154,
+      "pr_auc": 0.6511420065082549,
+      "roc_auc": 0.8382388010419342,
+      "threshold": 0.3113777919760868
+    },
+    "xgboost": {
+      "brier": 0.13680886275654489,
+      "f1": 0.6094003241491086,
+      "positive_rate": 0.26584673604541154,
+      "pr_auc": 0.6632563402983231,
+      "roc_auc": 0.8423455442638589,
+      "threshold": 0.3737556040287018
+    }
+  }
+}

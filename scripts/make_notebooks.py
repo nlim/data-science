@@ -130,6 +130,126 @@ DATACO = [
        "(scheduled days) is the issue, not regional execution."),
     code("print('leaky, excluded:', dataco.LEAKY)\nres = dataco.run(df=load_dataco(), skip_fastai=True)\n"
          "res"),
+    md("## fastai tabular learner on DataCo\n\n"
+       "Same chronological split as the CLI. Categoricals (shipping mode, category, region...) become "
+       "embeddings; continuous columns are normalised. We train a few configurations and compare "
+       "validation and test PR-AUC against XGBoost and the per-mode baseline."),
+    code("import pandas as pd\nfrom sklearn.metrics import average_precision_score, roc_auc_score\n"
+         "from dslab.models import fit_fastai, fit_xgb\n"
+         "T = dataco.TARGET\nn = len(df)\n"
+         "train, valid, test = (df.iloc[:int(n*.7)].reset_index(drop=True), "
+         "df.iloc[int(n*.7):int(n*.85)].reset_index(drop=True), df.iloc[int(n*.85):].reset_index(drop=True))\n"
+         "configs = {'small (100,50) 5ep': dict(layers=(100, 50), epochs=5), "
+         "'default (200,100) 8ep': dict(layers=(200, 100), epochs=8), "
+         "'wide (400,200) 8ep': dict(layers=(400, 200), epochs=8)}\n"
+         "learners, rows = {}, {}\n"
+         "for name, cfg in configs.items():\n"
+         "    predict, learn = fit_fastai(train, valid, dataco.CAT, dataco.CONT, T, 'classification', **cfg)\n"
+         "    learners[name] = learn\n"
+         "    rows[name] = {'valid_pr_auc': average_precision_score(valid[T], predict(valid)), "
+         "'test_pr_auc': average_precision_score(test[T], predict(test)), "
+         "'test_roc_auc': roc_auc_score(test[T], predict(test))}\n"
+         "px, _ = fit_xgb(train, valid, dataco.CAT + dataco.CONT, T, 'classification', dataco.CAT)\n"
+         "rows['xgboost'] = {'valid_pr_auc': average_precision_score(valid[T], px(valid)), "
+         "'test_pr_auc': average_precision_score(test[T], px(test)), "
+         "'test_roc_auc': roc_auc_score(test[T], px(test))}\n"
+         "pd.DataFrame(rows).T.round(4)"),
+    md("### Training curves\nTrain loss keeps falling while validation loss flattens early: the signal "
+       "is simple (mostly shipping mode and order hour), so extra capacity does not help."),
+    code("learners['default (200,100) 8ep'].recorder.plot_loss()"),
+    md("### Where does the skill come from?\nWithin a shipping mode the baseline has no signal. "
+       "Only **Same Day** has learnable structure: an order-time cutoff."),
+    code("pf, _ = fit_fastai(train, valid, dataco.CAT, dataco.CONT, T, 'classification', epochs=8)\n"
+         "p = pd.Series(pf(test), index=test.index)\n"
+         "pd.Series({m: roc_auc_score(g[T], p[g.index]) for m, g in test.groupby('Shipping Mode')}).round(3)"),
+    code("sd = df[df['Shipping Mode'] == 'Same Day']\n"
+         "sd.groupby('order_hour')[T].mean().plot.bar(title='Same Day late rate by order hour');"),
+    md("**Takeaway:** fastai matches XGBoost here but adds no real lift. The business finding is the "
+       "noon cutoff for Same Day and the broken First/Second Class promises, not model choice."),
+]
+
+TELCO = [
+    md("# 05 - Customer churn (Telco): interpretable vs accurate\n\n"
+       "**Skills:** logistic regression coefficients as odds ratios, comparing against boosting and "
+       "fastai, calibration. Data: IBM sample Telco churn (7,043 customers; fictional company, so "
+       "practise method, not real-world conclusions). CLI: `train-telco`."),
+    code("import pandas as pd\nfrom dslab.data import load_telco\nfrom dslab.pipelines import telco\n"
+         "df = load_telco()\nprint(df.shape, 'churn rate', df['target'].mean().round(3))\n"
+         "df.groupby('Contract')['target'].agg(['mean', 'size'])"),
+    code("train, valid, test = telco.split(df)\nlogit = telco.LogitModel(train)\n"
+         "logit.odds_ratios().tail(8)"),
+    md("An odds ratio of 2 means the odds of churn double holding other features fixed "
+       "(continuous columns are per +1 standard deviation). Month-to-month contracts and fibre "
+       "internet raise churn odds; long tenure and two-year contracts lower them."),
+    code("from dslab.evaluation import best_f1_threshold, classification_metrics\n"
+         "from dslab.models import fit_fastai, fit_xgb\n"
+         "T = telco.TARGET\n"
+         "px, _ = fit_xgb(train, valid, telco.CAT + telco.CONT, T, 'classification', telco.CAT, "
+         "params={'max_depth': 3, 'learning_rate': 0.03})\n"
+         "pf, _ = fit_fastai(train, valid, telco.CAT, telco.CONT, T, 'classification', epochs=15, "
+         "layers=(100, 50))\n"
+         "rows = {}\n"
+         "for n, p in [('logistic', logit), ('xgboost', px), ('fastai', pf)]:\n"
+         "    rows[n] = classification_metrics(test[T], p(test), best_f1_threshold(valid[T], p(valid)))\n"
+         "pd.DataFrame(rows).T.round(4)"),
+    md("## Takeaways\n- On small tabular data the interpretable model is competitive: the accuracy "
+       "gain from boosting is small, so you may not want to pay for lost explainability.\n"
+       "- **Exercise:** pick a threshold from a retention-offer cost model (cost of an offer vs the "
+       "value of a saved customer) instead of F1."),
+]
+
+ROSSMANN = [
+    md("# 06 - Rossmann store sales forecasting\n\n"
+       "Needs Kaggle credentials and accepted competition rules "
+       "(https://www.kaggle.com/competitions/rossmann-store-sales/rules). CLI: `train-rossmann`.\n\n"
+       "**Skills:** fastai's tabular time-series recipe (calendar features, time-based split, store "
+       "embeddings), RMSPE, error by store type, confounding in promo effects."),
+    code("import pandas as pd\nfrom dslab.data import load_rossmann\nfrom dslab.pipelines import rossmann\n"
+         "raw, store = load_rossmann()\ndf = rossmann.prepare(raw, store)\n"
+         "print(df.shape, df['Date'].min().date(), df['Date'].max().date())\n"
+         "df.groupby('Promo')['Sales'].mean()"),
+    code("train, valid, test = rossmann.time_split(df)\n"
+         "for n, d in [('train', train), ('valid', valid), ('test', test)]:\n"
+         "    print(n, d['Date'].min().date(), '->', d['Date'].max().date(), len(d))"),
+    code("from dslab.evaluation import regression_metrics\nfrom dslab.models import fit_fastai, fit_xgb\n"
+         "T = rossmann.TARGET\nnaive = rossmann.seasonal_naive(train)\n"
+         "px, _ = fit_xgb(train, valid, rossmann.CAT + rossmann.CONT, T, 'regression', rossmann.CAT, "
+         "params={'n_estimators': 3000}, log_target=True)\n"
+         "pf, _ = fit_fastai(train, valid, rossmann.CAT, rossmann.CONT, T, 'regression', epochs=8, "
+         "layers=(1000, 500), log_target=True)\n"
+         "rows = {n: {'rmspe': rossmann.rmspe(test[T], p(test)), **regression_metrics(test[T], p(test))} "
+         "for n, p in [('naive', naive), ('xgboost', px), ('fastai', pf)]}\n"
+         "pd.DataFrame(rows).T.round(4)"),
+    md("## Why RMSPE?\nEach error is divided by the actual sales, so low-volume stores and days "
+       "matter as much as big ones."),
+    code("test = test.assign(p=px(test))\n"
+         "test.groupby('StoreType').apply(lambda g: rossmann.rmspe(g[T], g['p']), include_groups=False)"),
+    md("## Promo effect\nWithin-store uplift is a *correlation*; ask whether promos were scheduled "
+       "when demand was already high."),
+    code("rossmann.promo_effect(train)"),
+]
+
+M5 = [
+    md("# 07 - M5 Forecasting (Walmart), sampled\n\n"
+       "Needs Kaggle credentials and accepted rules "
+       "(https://www.kaggle.com/competitions/m5-forecasting-accuracy/rules). CLI: `train-m5`.\n\n"
+       "**Skills:** 28-day-ahead features (lags >= 28 only), intermittent demand, RMSSE, hierarchy."),
+    code("import pandas as pd\nfrom dslab.data import load_m5\nfrom dslab.pipelines import m5\n"
+         "d = load_m5()\nsales = m5.sample_series(d['sales'], 600)\n"
+         "long = m5.to_long(sales, d['calendar'], d['prices'], 1000).dropna(subset=['lag_28'])\n"
+         "print(long.shape, 'zero-sales share', (long['sales'] == 0).mean().round(3))"),
+    code("train, valid, test = m5.split(long)\nprint(len(train), len(valid), len(test))"),
+    code("from dslab.models import fit_fastai, fit_xgb\nimport numpy as np\n"
+         "px, _ = fit_xgb(train, valid, m5.CAT + m5.CONT, 'sales', 'regression', m5.CAT, "
+         "params={'n_estimators': 1500, 'objective': 'reg:tweedie'})\n"
+         "pf, _ = fit_fastai(train, valid, m5.CAT, m5.CONT, 'sales', 'regression', epochs=6, "
+         "layers=(500, 250))\n"
+         "hist = pd.concat([train, valid])\n"
+         "rows = {n: m5.metrics(hist, test, np.clip(p(test), 0, None)) for n, p in "
+         "[('roll28 naive', lambda d: d['roll28_28'].to_numpy()), ('xgboost', px), ('fastai', pf)]}\n"
+         "pd.DataFrame(rows).T.round(4)"),
+    md("RMSSE < 1 beats a one-step naive forecast. Intermittent demand makes beating a rolling mean "
+       "hard, which is why the M5 winners leaned on many engineered lag/price features."),
 ]
 
 NOTEBOOKS = {
@@ -137,16 +257,25 @@ NOTEBOOKS = {
     "02_housing_regression.ipynb": (HOUSING, True),
     "03_bikes_forecasting.ipynb": (BIKES, True),
     "04_dataco_late_delivery.ipynb": (DATACO, True),
+    "05_telco_churn.ipynb": (TELCO, True),
+    "06_rossmann_forecasting.ipynb": (ROSSMANN, True),
+    "07_m5_forecasting.ipynb": (M5, True),
 }
 
 
-def dataco_available() -> bool:
+def data_available(name: str) -> bool:
+    """Execute Kaggle-backed notebooks only if their files exist or can be downloaded."""
     import os
 
     from dslab.paths import raw_dir
 
-    return ((raw_dir() / "DataCoSupplyChainDataset.csv").exists()
-            or (Path.home() / ".kaggle" / "kaggle.json").exists() or "KAGGLE_KEY" in os.environ)
+    files = {"04": "DataCoSupplyChainDataset.csv", "05": "WA_Fn-UseC_-Telco-Customer-Churn.csv",
+             "06": "rossmann/train.csv", "07": "m5/sales_train_evaluation.csv"}
+    if (raw_dir() / files[name[:2]]).exists():
+        return True
+    competitions = name[:2] in {"06", "07"}  # rules acceptance cannot be assumed
+    has_token = (Path.home() / ".kaggle" / "kaggle.json").exists() or "KAGGLE_KEY" in os.environ
+    return has_token and not competitions
 
 
 def main() -> None:
@@ -155,7 +284,7 @@ def main() -> None:
     for name, (cells, runnable) in NOTEBOOKS.items():
         nb = new_notebook(cells=cells, metadata={
             "kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}})
-        if name.startswith("04") and not dataco_available():
+        if name[:2] in {"04", "05", "06", "07"} and not data_available(name):
             runnable = False
         if execute and runnable:
             from nbclient import NotebookClient

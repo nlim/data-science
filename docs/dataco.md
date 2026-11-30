@@ -14,6 +14,24 @@
 
 Details: [generated results](results/dataco/REPORT.md).
 
+## fastai tabular learner on DataCo
+Embeddings for the categorical columns (shipping mode, category, region, order weekday/month) feed a
+two-layer MLP trained with the one-cycle schedule (`notebooks/04_dataco_late_delivery.ipynb` has the
+full run and training curves).
+
+| fastai configuration | validation PR-AUC | test PR-AUC | test ROC-AUC |
+|---|---|---|---|
+| (100, 50), 5 epochs | 0.805 | 0.814 | 0.757 |
+| (200, 100), 8 epochs | 0.802 | 0.815 | 0.756 |
+| (400, 200), 8 epochs | 0.803 | 0.813 | 0.755 |
+| XGBoost | 0.805 | **0.818** | **0.759** |
+
+**Verdict:** fastai is statistically indistinguishable from XGBoost here and insensitive to
+capacity; both only slightly beat the per-mode baseline. Within each shipping mode the models have
+no skill (ROC-AUC about 0.5) except **Same Day**, where they reach about 0.97 because Same Day
+orders placed before 12:00 are never late while orders at or after noon are about 96% late. The
+fastai model found that cutoff too, through `order_hour`.
+
 ## What the data shows
 180,519 order lines come from 65,752 unique orders. Late rate differs by only 9 points across
 regions but 57 points across shipping modes:

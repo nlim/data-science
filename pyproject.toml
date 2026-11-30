@@ -15,6 +15,7 @@ dependencies = [
   "xgboost>=2.0",
   "fastai>=2.7",
   "matplotlib",
+  "tabulate",
 ]
 
 [project.optional-dependencies]
@@ -26,6 +27,9 @@ train-income = "dslab.pipelines.income:main"
 train-housing = "dslab.pipelines.housing:main"
 train-bikes = "dslab.pipelines.bikes:main"
 train-dataco = "dslab.pipelines.dataco:main"
+train-telco = "dslab.pipelines.telco:main"
+train-rossmann = "dslab.pipelines.rossmann:main"
+train-m5 = "dslab.pipelines.m5:main"
 train-all = "dslab.pipelines.run_all:main"
 
 [tool.setuptools.packages.find]

@@ -13,6 +13,9 @@ notebooks and a walkthrough site.
 | `train-income` | imbalanced classification | UCI Adult | `notebooks/01_income_classification.ipynb` |
 | `train-housing` | regression | California housing | `notebooks/02_housing_regression.ipynb` |
 | `train-bikes` | time-based forecasting | UCI Bike Sharing | `notebooks/03_bikes_forecasting.ipynb` |
+| `train-telco` | churn: interpretable vs boosted | Kaggle IBM Telco | `notebooks/05_telco_churn.ipynb` |
+| `train-rossmann` | store-sales forecasting (RMSPE) | Kaggle competition (accept rules) | `notebooks/06_rossmann_forecasting.ipynb` |
+| `train-m5` | Walmart 28-day demand forecasting | Kaggle competition (accept rules) | `notebooks/07_m5_forecasting.ipynb` |
 | `train-dataco` | late-delivery classification | Kaggle DataCo (token) | `notebooks/04_dataco_late_delivery.ipynb` |
 | `train-all` | everything available | | |
 

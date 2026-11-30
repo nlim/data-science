@@ -11,8 +11,8 @@ Rows: 20,640. Random 70/15/15 split. The target is skewed and capped, so models 
 | model | rmse | mae | r2 |
 |---|---|---|---|
 | ridge_baseline | 91401.6030 | 50870.8993 | 0.3743 |
-| xgboost | 44801.7897 | 28462.7954 | 0.8497 |
-| fastai_tabular | 63044.6081 | 41215.6798 | 0.7023 |
+| xgboost | 44666.8842 | 28315.1912 | 0.8506 |
+| fastai_tabular | 63180.8572 | 41065.1424 | 0.7010 |
 
 ## Feature importance
 
