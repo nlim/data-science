@@ -27,18 +27,17 @@ Excluded columns known only after the order completes: `Days for shipping (real)
 |---|---|---|---|---|---|---|
 | shipping_mode_rate | 0.7307 | 0.7498 | 0.7098 | 0.1969 | 0.3814 | 0.5502 |
 | xgboost | 0.7590 | 0.8184 | 0.7194 | 0.1870 | 0.3674 | 0.5502 |
-| fastai_tabular | 0.7557 | 0.8139 | 0.7210 | 0.1861 | 0.3028 | 0.5502 |
 
 ## ROC-AUC within each shipping mode
 
 Skill beyond the mode itself (the baseline is constant within a mode, so it scores 0.5):
 
-|                |   shipping_mode_rate |   xgboost |   fastai_tabular |
-|:---------------|---------------------:|----------:|-----------------:|
-| First Class    |                  0.5 |     0.518 |            0.482 |
-| Same Day       |                  0.5 |     0.977 |            0.963 |
-| Second Class   |                  0.5 |     0.504 |            0.518 |
-| Standard Class |                  0.5 |     0.499 |            0.491 |
+|                |   shipping_mode_rate |   xgboost |
+|:---------------|---------------------:|----------:|
+| First Class    |                  0.5 |     0.518 |
+| Same Day       |                  0.5 |     0.977 |
+| Second Class   |                  0.5 |     0.504 |
+| Standard Class |                  0.5 |     0.499 |
 
 ## Same Day cutoff
 
