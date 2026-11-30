@@ -18,7 +18,7 @@ def main(argv=None):
         try:
             mod.run(a.quick, a.skip_fastai)
         except RuntimeError as e:
-            if name not in {"dataco", "rossmann", "m5"}:
+            if name not in {"telco", "dataco", "rossmann", "m5"}:
                 raise
             print(f"skipped: {e}")
 
