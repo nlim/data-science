@@ -29,6 +29,7 @@ train-bikes = "dslab.pipelines.bikes:main"
 train-dataco = "dslab.pipelines.dataco:main"
 train-telco = "dslab.pipelines.telco:main"
 train-rossmann = "dslab.pipelines.rossmann:main"
+tune-fastai = "dslab.pipelines.tune:main"
 train-m5 = "dslab.pipelines.m5:main"
 train-all = "dslab.pipelines.run_all:main"
 

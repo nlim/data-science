@@ -16,6 +16,7 @@ notebooks and a walkthrough site.
 | `train-telco` | churn: interpretable vs boosted | Kaggle IBM Telco | `notebooks/05_telco_churn.ipynb` |
 | `train-rossmann` | store-sales forecasting (RMSPE) | Kaggle competition (accept rules) | `notebooks/06_rossmann_forecasting.ipynb` |
 | `train-m5` | Walmart 28-day demand forecasting | Kaggle competition (accept rules) | `notebooks/07_m5_forecasting.ipynb` |
+| `tune-fastai` | tune fastai per dataset, 3 seeds vs XGBoost | all of the above | `notebooks/08_fastai_tuning.ipynb` |
 | `train-dataco` | late-delivery classification | Kaggle DataCo (token) | `notebooks/04_dataco_late_delivery.ipynb` |
 | `train-all` | everything available | | |
 

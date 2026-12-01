@@ -1,0 +1,123 @@
+{
+  "dataset": "m5",
+  "metric": "rmsse",
+  "lower_is_better": true,
+  "seeds": 3,
+  "selected": "+regularise, wide",
+  "search": {
+    "default": {
+      "cfg": {
+        "epochs": 6,
+        "layers": [
+          500,
+          250
+        ]
+      },
+      "valid": 0.8259662032318551
+    },
+    "lrfind+best": {
+      "cfg": {
+        "layers": [
+          500,
+          250
+        ],
+        "epochs": 12,
+        "find_lr": true,
+        "keep_best": true
+      },
+      "valid": 0.8303248371868361
+    },
+    "+regularise": {
+      "cfg": {
+        "layers": [
+          500,
+          250
+        ],
+        "epochs": 12,
+        "find_lr": true,
+        "keep_best": true,
+        "wd": 0.1,
+        "ps": 0.1,
+        "embed_p": 0.1
+      },
+      "valid": 0.8305275497972258
+    },
+    "+regularise, wide": {
+      "cfg": {
+        "layers": [
+          1000,
+          500
+        ],
+        "epochs": 12,
+        "find_lr": true,
+        "keep_best": true,
+        "wd": 0.1,
+        "ps": 0.1,
+        "embed_p": 0.1
+      },
+      "valid": 0.8228073137670272
+    },
+    "+regularise, emb x2": {
+      "cfg": {
+        "layers": [
+          500,
+          250
+        ],
+        "epochs": 12,
+        "find_lr": true,
+        "keep_best": true,
+        "emb_mult": 2.0,
+        "wd": 0.1,
+        "ps": 0.1,
+        "embed_p": 0.1
+      },
+      "valid": 0.8329730195357438
+    },
+    "+regularise, log1p target": {
+      "cfg": {
+        "layers": [
+          500,
+          250
+        ],
+        "epochs": 12,
+        "find_lr": true,
+        "keep_best": true,
+        "log_target": true,
+        "wd": 0.1,
+        "ps": 0.1,
+        "embed_p": 0.1
+      },
+      "valid": 0.8354092444063588
+    }
+  },
+  "test": {
+    "xgboost": {
+      "mean": 0.8407529002904854,
+      "std": 0.0009241202644543321,
+      "runs": [
+        0.8420526470995349,
+        0.8402213107353954,
+        0.839984743036526
+      ]
+    },
+    "fastai_default": {
+      "mean": 0.8644931994709518,
+      "std": 0.006594276843648567,
+      "runs": [
+        0.8591832692879396,
+        0.8737874575763768,
+        0.8605088715485391
+      ]
+    },
+    "fastai_tuned": {
+      "mean": 0.8593316037420085,
+      "std": 0.008405321611059828,
+      "runs": [
+        0.8711653108752179,
+        0.8524417760277022,
+        0.8543877243231053
+      ]
+    }
+  },
+  "seconds": 795
+}

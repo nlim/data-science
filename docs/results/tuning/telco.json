@@ -1,0 +1,107 @@
+{
+  "dataset": "telco",
+  "metric": "pr_auc",
+  "lower_is_better": false,
+  "seeds": 3,
+  "selected": "+regularise, wide",
+  "search": {
+    "default": {
+      "cfg": {
+        "epochs": 15,
+        "layers": [
+          100,
+          50
+        ]
+      },
+      "valid": 0.6494265450254597
+    },
+    "lrfind+best": {
+      "cfg": {
+        "layers": [
+          100,
+          50
+        ],
+        "epochs": 30,
+        "find_lr": true,
+        "keep_best": true
+      },
+      "valid": 0.6550453617752453
+    },
+    "+regularise": {
+      "cfg": {
+        "layers": [
+          100,
+          50
+        ],
+        "epochs": 30,
+        "find_lr": true,
+        "keep_best": true,
+        "wd": 0.1,
+        "ps": 0.1,
+        "embed_p": 0.1
+      },
+      "valid": 0.6685920617536941
+    },
+    "+regularise, wide": {
+      "cfg": {
+        "layers": [
+          200,
+          100
+        ],
+        "epochs": 30,
+        "find_lr": true,
+        "keep_best": true,
+        "wd": 0.1,
+        "ps": 0.1,
+        "embed_p": 0.1
+      },
+      "valid": 0.6713645585215334
+    },
+    "+regularise, emb x2": {
+      "cfg": {
+        "layers": [
+          100,
+          50
+        ],
+        "epochs": 30,
+        "find_lr": true,
+        "keep_best": true,
+        "emb_mult": 2.0,
+        "wd": 0.1,
+        "ps": 0.1,
+        "embed_p": 0.1
+      },
+      "valid": 0.6705796931553679
+    }
+  },
+  "test": {
+    "xgboost": {
+      "mean": 0.653387645919784,
+      "std": 0.003492687944323862,
+      "runs": [
+        0.6549633568105515,
+        0.6566539432843195,
+        0.6485456376644811
+      ]
+    },
+    "fastai_default": {
+      "mean": 0.665673692161996,
+      "std": 0.003300618145155577,
+      "runs": [
+        0.6611167873661761,
+        0.6688279780038726,
+        0.6670763111159392
+      ]
+    },
+    "fastai_tuned": {
+      "mean": 0.6618424697592135,
+      "std": 0.005069081770230186,
+      "runs": [
+        0.6611964858083971,
+        0.6559823869702842,
+        0.668348536498959
+      ]
+    }
+  },
+  "seconds": 22
+}

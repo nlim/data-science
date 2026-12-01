@@ -252,6 +252,34 @@ M5 = [
        "hard, which is why the M5 winners leaned on many engineered lag/price features."),
 ]
 
+TUNING = [
+    md("# 08 - Does tuning make fastai beat XGBoost?\n\n"
+       "CLI: `tune-fastai`. For every dataset we search a small fastai grid on the *validation* set, "
+       "then compare default fastai, tuned fastai and XGBoost on the *test* set over 3 seeds.\n\n"
+       "**Skills:** hyperparameter search without touching the test set, seed variance, reporting "
+       "mean +/- std instead of a single run."),
+    md("## The knobs\n- `find_lr`: pick the learning rate with the learning-rate finder (valley, capped at 1e-2)\n"
+       "- `keep_best`: reload the epoch with the lowest validation loss (2x the epochs, early-stopping-like)\n"
+       "- `wd`, `ps`, `embed_p`: weight decay, layer dropout, embedding dropout\n"
+       "- `emb_mult`: scale every embedding size; `layers`: MLP width"),
+    code("import json\nimport pandas as pd\nfrom pathlib import Path\n"
+         "files = [f for f in sorted(Path('../results/tuning').glob('*.json')) if f.name != 'metrics.json']\n"
+         "res = [json.loads(f.read_text()) for f in files]\n"
+         "pd.DataFrame([{'dataset': r['dataset'], 'metric': r['metric'], **{k: f\"{v['mean']:.4f} +/- {v['std']:.4f}\" "
+         "for k, v in r['test'].items()}} for r in res])"),
+    md("## Selected hyperparameters"),
+    code("pd.DataFrame([{'dataset': r['dataset'], 'selected': r['selected'], **r['search'][r['selected']]['cfg']} "
+         "for r in res]).fillna('-')"),
+    md("## The validation search, per dataset"),
+    code("pd.DataFrame({r['dataset']: {k: v['valid'] for k, v in r['search'].items()} for r in res}).round(4)"),
+    md("## Run one search live (bikes, about 20 seconds)"),
+    code("from dslab.pipelines import tune\nlive = tune.tune('bikes', seeds=1, save=False)\n"
+         "pd.DataFrame({k: v['valid'] for k, v in live['search'].items()}, index=['valid rmse']).T.round(2)"),
+    md("## Takeaways\n- Tuning helps fastai (Bikes, Rossmann clearly) but the ranking changes on few datasets.\n"
+       "- Always compare on several seeds: fastai's run-to-run spread is 5-10x XGBoost's.\n"
+       "- Selection happens on validation only; the test set is scored once per seed."),
+]
+
 NOTEBOOKS = {
     "01_income_classification.ipynb": (INCOME, True),
     "02_housing_regression.ipynb": (HOUSING, True),
@@ -260,6 +288,7 @@ NOTEBOOKS = {
     "05_telco_churn.ipynb": (TELCO, True),
     "06_rossmann_forecasting.ipynb": (ROSSMANN, True),
     "07_m5_forecasting.ipynb": (M5, True),
+    "08_fastai_tuning.ipynb": (TUNING, True),
 }
 
 

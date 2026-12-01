@@ -74,18 +74,33 @@ def fit_fastai(
     layers: Sequence[int] = (200, 100),
     log_target: bool = False,
     seed: int = 0,
+    wd: float | None = None,
+    ps: float | Sequence[float] | None = None,
+    embed_p: float = 0.0,
+    emb_mult: float = 1.0,
+    find_lr: bool = False,
+    keep_best: bool = False,
+    bs: int = 512,
 ):
-    """Train a fastai TabularLearner (embeddings + MLP). Returns (predict_fn, learner)."""
+    """Train a fastai TabularLearner (embeddings + MLP). Returns (predict_fn, learner).
+
+    Tuning knobs: `wd` weight decay, `ps` dropout per layer, `embed_p` embedding dropout,
+    `emb_mult` scales every embedding size, `find_lr` picks the rate with lr_find (valley),
+    `keep_best` reloads the epoch with the lowest validation loss.
+    """
     from fastai.tabular.all import (
         Categorify,
         CategoryBlock,
         FillMissing,
         Normalize,
         RegressionBlock,
+        SaveModelCallback,
         TabularPandas,
         accuracy,
+        get_emb_sz,
         rmse,
         set_seed,
+        tabular_config,
         tabular_learner,
     )
 
@@ -99,6 +114,7 @@ def fit_fastai(
     both = pd.concat([train[cols], valid[cols]], ignore_index=True)
     if task == "regression" and log_target:
         both[target] = np.log1p(both[target]).astype("float32")
+    y_lo, y_hi = float(both[target].iloc[: len(train)].min()), float(both[target].iloc[: len(train)].max())
     splits = (list(range(len(train))), list(range(len(train), len(both))))
     to = TabularPandas(
         both,
@@ -109,11 +125,30 @@ def fit_fastai(
         y_block=CategoryBlock() if task == "classification" else RegressionBlock(),
         splits=splits,
     )
-    dls = to.dataloaders(bs=512, num_workers=0)
+    dls = to.dataloaders(bs=bs, num_workers=0)
+    extra, conf = {}, {}
+    if ps is not None:
+        conf["ps"] = ps if isinstance(ps, float | int) else list(ps)
+    if embed_p:
+        conf["embed_p"] = embed_p
+    if conf:
+        extra["config"] = tabular_config(**conf)
+    if emb_mult != 1.0:
+        extra["emb_szs"] = {c: max(2, round(sz * emb_mult))
+                            for c, (_, sz) in zip(to.cat_names, get_emb_sz(to), strict=True)}
     learn = tabular_learner(
-        dls, layers=list(layers), metrics=accuracy if task == "classification" else rmse
+        dls, layers=list(layers), metrics=accuracy if task == "classification" else rmse, **extra
     )
-    learn.fit_one_cycle(epochs, lr)
+    if find_lr:
+        lr = min(float(learn.lr_find(show_plot=False).valley), 1e-2)
+    cbs = []
+    if keep_best:
+        import tempfile
+        from pathlib import Path
+
+        learn.path = Path(tempfile.mkdtemp())
+        cbs.append(SaveModelCallback(monitor="valid_loss", fname="best", with_opt=False))
+    learn.fit_one_cycle(epochs, lr, wd=wd, cbs=cbs)
 
     def predict(df: pd.DataFrame) -> np.ndarray:
         dl = learn.dls.test_dl(df[[*cat_cols, *cont_cols]].copy(), num_workers=0)
@@ -122,6 +157,9 @@ def fit_fastai(
         if task == "classification":
             return preds[:, 1]
         preds = preds.ravel()
-        return np.expm1(preds) if log_target else preds
+        if log_target:  # keep expm1 from exploding on the occasional wild prediction
+            preds = np.clip(preds, y_lo, y_hi)
+            return np.expm1(preds)
+        return preds
 
     return predict, learn

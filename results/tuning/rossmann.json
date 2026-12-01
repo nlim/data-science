@@ -1,0 +1,107 @@
+{
+  "dataset": "rossmann",
+  "metric": "rmspe",
+  "lower_is_better": true,
+  "seeds": 3,
+  "selected": "+regularise, emb x2",
+  "search": {
+    "default": {
+      "cfg": {
+        "epochs": 8,
+        "layers": [
+          1000,
+          500
+        ]
+      },
+      "valid": 0.13499093797383593
+    },
+    "lrfind+best": {
+      "cfg": {
+        "layers": [
+          1000,
+          500
+        ],
+        "epochs": 16,
+        "find_lr": true,
+        "keep_best": true
+      },
+      "valid": 0.14292078116750162
+    },
+    "+regularise": {
+      "cfg": {
+        "layers": [
+          1000,
+          500
+        ],
+        "epochs": 16,
+        "find_lr": true,
+        "keep_best": true,
+        "wd": 0.1,
+        "ps": 0.1,
+        "embed_p": 0.1
+      },
+      "valid": 0.1326186915349232
+    },
+    "+regularise, wide": {
+      "cfg": {
+        "layers": [
+          2000,
+          1000
+        ],
+        "epochs": 16,
+        "find_lr": true,
+        "keep_best": true,
+        "wd": 0.1,
+        "ps": 0.1,
+        "embed_p": 0.1
+      },
+      "valid": 0.13289014591732062
+    },
+    "+regularise, emb x2": {
+      "cfg": {
+        "layers": [
+          1000,
+          500
+        ],
+        "epochs": 16,
+        "find_lr": true,
+        "keep_best": true,
+        "emb_mult": 2.0,
+        "wd": 0.1,
+        "ps": 0.1,
+        "embed_p": 0.1
+      },
+      "valid": 0.12405776025196771
+    }
+  },
+  "test": {
+    "xgboost": {
+      "mean": 0.12226133805783111,
+      "std": 0.00040147218613231566,
+      "runs": [
+        0.12234224011457599,
+        0.12270757072270061,
+        0.1217342033362167
+      ]
+    },
+    "fastai_default": {
+      "mean": 0.14145916948514223,
+      "std": 0.009306121167358801,
+      "runs": [
+        0.13726756135320894,
+        0.15435907706429208,
+        0.1327508700379256
+      ]
+    },
+    "fastai_tuned": {
+      "mean": 0.12567954351374425,
+      "std": 0.0055468036601238335,
+      "runs": [
+        0.1329595588949736,
+        0.12456966987150377,
+        0.11950940177475532
+      ]
+    }
+  },
+  "seconds": 1708
+}

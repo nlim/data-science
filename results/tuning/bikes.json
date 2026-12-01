@@ -1,0 +1,103 @@
+{
+  "dataset": "bikes",
+  "metric": "rmse",
+  "lower_is_better": true,
+  "seeds": 3,
+  "selected": "+regularise, emb x2",
+  "search": {
+    "default": {
+      "cfg": {
+        "epochs": 15
+      },
+      "valid": 75.30058414972385
+    },
+    "lrfind+best": {
+      "cfg": {
+        "layers": [
+          200,
+          100
+        ],
+        "epochs": 30,
+        "find_lr": true,
+        "keep_best": true
+      },
+      "valid": 66.04824030165516
+    },
+    "+regularise": {
+      "cfg": {
+        "layers": [
+          200,
+          100
+        ],
+        "epochs": 30,
+        "find_lr": true,
+        "keep_best": true,
+        "wd": 0.1,
+        "ps": 0.1,
+        "embed_p": 0.1
+      },
+      "valid": 66.19914616375128
+    },
+    "+regularise, wide": {
+      "cfg": {
+        "layers": [
+          400,
+          200
+        ],
+        "epochs": 30,
+        "find_lr": true,
+        "keep_best": true,
+        "wd": 0.1,
+        "ps": 0.1,
+        "embed_p": 0.1
+      },
+      "valid": 76.03071480074568
+    },
+    "+regularise, emb x2": {
+      "cfg": {
+        "layers": [
+          200,
+          100
+        ],
+        "epochs": 30,
+        "find_lr": true,
+        "keep_best": true,
+        "emb_mult": 2.0,
+        "wd": 0.1,
+        "ps": 0.1,
+        "embed_p": 0.1
+      },
+      "valid": 63.637599023228255
+    }
+  },
+  "test": {
+    "xgboost": {
+      "mean": 76.77959418539918,
+      "std": 0.5524132429461074,
+      "runs": [
+        77.4008240061177,
+        76.05874066293609,
+        76.87921788714375
+      ]
+    },
+    "fastai_default": {
+      "mean": 72.47952283562331,
+      "std": 1.0690218676832277,
+      "runs": [
+        71.02488145741097,
+        73.56353032848281,
+        72.85015672097619
+      ]
+    },
+    "fastai_tuned": {
+      "mean": 65.87801185008676,
+      "std": 2.612988502691408,
+      "runs": [
+        64.46850813871109,
+        63.624463883493256,
+        69.54106352805596
+      ]
+    }
+  },
+  "seconds": 38
+}
